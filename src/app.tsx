@@ -17,6 +17,7 @@ import { currentTheme, ThemeController } from "@oh-my-pi/pi-tui/theme/runtime";
 import "@oh-my-pi/pi-tui/term/painters/index";
 import { AgyAcpClient } from "./acp/client";
 import { AppStore, formatFallbackTitle } from "./state/store";
+import { formatOsc7501, OSC_7501_CLEAR } from "./tern/run-status";
 import { scanWorkspaceFiles } from "./ui/autocomplete";
 import { ComposerController, ComposerView } from "./ui/composer";
 import { PlanHud, WorkingRow } from "./ui/dock";
@@ -205,7 +206,7 @@ export async function runApp(options: AppLaunchOptions): Promise<void> {
     quitting = true;
     const sid = store.sessionId.peek();
     try {
-      host?.driver.writeRaw("\x1b]7501;state=clear\x1b\\");
+      host?.driver.writeRaw(OSC_7501_CLEAR);
       await host?.stop();
     } catch {
       // ignore
@@ -524,7 +525,8 @@ export async function runApp(options: AppLaunchOptions): Promise<void> {
   }
   focusDefault();
 
-  const runningInTern = process.env.TERM_PROGRAM?.toLowerCase() === "tern";
+  const runningInTern =
+    process.env.TERM_PROGRAM?.toLowerCase() === "tern" || Boolean(process.env.TERN_PANE);
   let lastTitle = "agy";
   let lastReportedCwd = "";
   let lastRunStatus = "";
@@ -555,19 +557,10 @@ export async function runApp(options: AppLaunchOptions): Promise<void> {
 
     effect(() => {
       if (quitting) return;
-      let body: string;
-      if (store.pendingPermission()) {
-        body = "state=blocked:kind=permission:app=agy";
-      } else if (store.running()) {
-        body = "state=working:app=agy";
-      } else if (store.errorMessage()) {
-        body = "state=error:app=agy";
-      } else {
-        body = "state=idle:app=agy";
-      }
-      if (body !== lastRunStatus) {
-        lastRunStatus = body;
-        host?.driver.writeRaw(`\x1b]7501;${body}\x1b\\`);
+      const seq = formatOsc7501(store.effectiveRunStatus(), "agy");
+      if (seq !== lastRunStatus) {
+        lastRunStatus = seq;
+        host?.driver.writeRaw(seq);
       }
     });
   }

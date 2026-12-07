@@ -1,4 +1,5 @@
 import { batch, computed, signal } from "@oh-my-pi/pi-tui";
+import type { RunStatus } from "../tern/run-status";
 import type {
   AvailableCommand,
   ContentBlock,
@@ -181,12 +182,31 @@ export class AppStore {
   readonly expandThinking = signal<boolean>(false);
   readonly expandTools = signal<boolean>(false);
   readonly turnStartedAt = signal<number>(0);
+  readonly runStatus = signal<RunStatus>({ state: "idle" });
 
   readonly promptHistory = signal<readonly string[]>([]);
 
   #seq = 0;
 
   readonly running = computed(() => this.status() === "running");
+
+  readonly effectiveRunStatus = computed<RunStatus>(() => {
+    const perm = this.pendingPermission();
+    if (perm) {
+      return {
+        state: "blocked",
+        kind: "permission",
+        msg: perm.request.toolCall.title ?? undefined,
+      };
+    }
+    const base = this.runStatus();
+    if (base.state === "working") return base;
+    const err = this.errorMessage();
+    if (err) {
+      return { state: "error", msg: err };
+    }
+    return base;
+  });
 
   readonly workingLabel = computed<string>(() => {
     const turns = this.turns();
@@ -353,6 +373,7 @@ export class AppStore {
     batch(() => {
       this.turnStartedAt.set(now);
       this.status.set("running");
+      this.runStatus.set({ state: "working" });
       this.errorMessage.set(null);
       this.turns.update(prev => [...prev, turn]);
     });
@@ -363,8 +384,15 @@ export class AppStore {
     const now = Date.now();
     batch(() => {
       this.turns.update(prev => this.#finalizeAssistantTurns(prev, now, stopReason, error));
-      if (error) {
-        this.errorMessage.set(error);
+      if (error || stopReason === "error") {
+        if (error) {
+          this.errorMessage.set(error);
+        }
+        this.runStatus.set({ state: "error", msg: error ?? "Request failed" });
+      } else if (stopReason === "cancelled" || stopReason === "aborted") {
+        this.runStatus.set({ state: "idle" });
+      } else {
+        this.runStatus.set({ state: "done" });
       }
       if (this.status.peek() === "running") {
         this.status.set("ready");
@@ -383,6 +411,7 @@ export class AppStore {
       this.plan.set([]);
       this.sessionTitle.set(null);
       this.errorMessage.set(null);
+      this.runStatus.set({ state: "idle" });
     });
   }
 

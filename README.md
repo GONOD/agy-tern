@@ -7,7 +7,7 @@ It connects directly to the unmodified official `agy acp` subprocess over the [A
 ## Features
 
 - **Drop-in Tern Agent block integration**: hooks Tern's `spawn` event so new Agent blocks automatically launch `agy-tern` instead of `omp` (while leaving explicit commands like `omp --resume ...` untouched).
-- **Native Tern Surface Protocol UI**: built on `@oh-my-pi/pi-tui`, with Tern OSC 7 working-directory sync, OSC 7501 agent status reporting (`working` / `idle` / `blocked` / `error`), live tab titles, and OSC 52 clipboard copy.
+- **Native Tern Surface Protocol UI**: built on `@oh-my-pi/pi-tui`, with Tern OSC 7 working-directory sync, OSC 7501 agent status & completion notifications (`working` / `done` / `idle` / `blocked` / `error`), live tab titles, and OSC 52 clipboard copy.
 - **Full ACP session workflow**:
   - Model & thinking effort picker (`Ctrl+P` / `Alt+M`, `/model`)
   - Execution mode switcher (`Shift+Tab`, `/mode`)

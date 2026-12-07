@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { createSurface, type Surface, type UiNode } from "@oh-my-pi/pi-tui";
 import { AppStore, formatFallbackTitle, type AssistantTurn, type ToolBlock } from "../src/state/store";
+import { formatOsc7501, OSC_7501_CLEAR } from "../src/tern/run-status";
 import { computeCompletion } from "../src/ui/autocomplete";
 import { ComposerController, ComposerView } from "../src/ui/composer";
 import { buildDiffHunks } from "../src/ui/diff";
@@ -312,5 +313,58 @@ describe("Surface mounting", () => {
     expect(pickerPropsAfter.items).toHaveLength(1);
 
     mountedSurface.dispose();
+  });
+});
+
+describe("Tern OSC 7501 run status & notifications", () => {
+  test("transitions idle -> working -> blocked -> working -> done and formats OSC 7501 sequences", async () => {
+    const store = new AppStore();
+    expect(store.effectiveRunStatus()).toEqual({ state: "idle" });
+    expect(formatOsc7501(store.effectiveRunStatus())).toBe("\x1b]7501;state=idle:app=agy\x1b\\");
+
+    store.startAssistantTurn();
+    expect(store.effectiveRunStatus()).toEqual({ state: "working" });
+    expect(formatOsc7501(store.effectiveRunStatus())).toBe("\x1b]7501;state=working:app=agy\x1b\\");
+
+    const permPromise = store.requestPermission({
+      sessionId: "s-1",
+      toolCall: { toolCallId: "tc-perm", title: "Run rm -rf build" },
+      options: [{ optionId: "allow", name: "Allow once", kind: "allow_once" }],
+    });
+    expect(store.effectiveRunStatus()).toEqual({
+      state: "blocked",
+      kind: "permission",
+      msg: "Run rm -rf build",
+    });
+    const blockedSeq = formatOsc7501(store.effectiveRunStatus());
+    expect(blockedSeq).toBe(
+      `\x1b]7501;state=blocked:kind=permission:app=agy:msg=${Buffer.from("Run rm -rf build").toString("base64")}\x1b\\`,
+    );
+
+    store.resolvePermissionOption("allow");
+    await permPromise;
+    expect(store.effectiveRunStatus()).toEqual({ state: "working" });
+
+    store.finishAssistantTurn("end_turn");
+    expect(store.effectiveRunStatus()).toEqual({ state: "done" });
+    expect(formatOsc7501(store.effectiveRunStatus())).toBe("\x1b]7501;state=done:app=agy\x1b\\");
+
+    // Cancelled turns go back to idle without emitting `done`
+    store.startAssistantTurn();
+    store.finishAssistantTurn("cancelled");
+    expect(store.effectiveRunStatus()).toEqual({ state: "idle" });
+
+    // Error turns emit `error` with base64 message
+    store.startAssistantTurn();
+    store.finishAssistantTurn("error", "API quota exceeded");
+    expect(store.effectiveRunStatus()).toEqual({ state: "error", msg: "API quota exceeded" });
+    expect(formatOsc7501(store.effectiveRunStatus())).toBe(
+      `\x1b]7501;state=error:app=agy:msg=${Buffer.from("API quota exceeded").toString("base64")}\x1b\\`,
+    );
+
+    // Clearing or switching sessions resets status to idle
+    store.clearTurns();
+    expect(store.effectiveRunStatus()).toEqual({ state: "idle" });
+    expect(OSC_7501_CLEAR).toBe("\x1b]7501;state=clear\x1b\\");
   });
 });
