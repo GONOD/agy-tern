@@ -1,0 +1,76 @@
+#!/usr/bin/env sh
+set -eu
+
+# Resolve the real directory of this script (follows symlinks on Linux & macOS).
+resolve_script_dir() {
+  target="$1"
+  while [ -L "$target" ]; do
+    link="$(readlink "$target")"
+    case "$link" in
+      /*) target="$link" ;;
+      *)  target="$(dirname "$target")/$link" ;;
+    esac
+  done
+  CDPATH="" cd -- "$(dirname "$target")" && pwd
+}
+
+SCRIPT_DIR="$(resolve_script_dir "$0")"
+ROOT_DIR="$(CDPATH="" cd -- "$SCRIPT_DIR/.." && pwd)"
+
+find_bun() {
+  if command -v bun >/dev/null 2>&1; then
+    command -v bun
+    return 0
+  fi
+  for candidate in \
+    "${BUN_INSTALL:-}/bin/bun" \
+    "$HOME/.bun/bin/bun" \
+    "/opt/homebrew/bin/bun" \
+    "/usr/local/bin/bun"
+  do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if ! BUN="$(find_bun)"; then
+  printf 'agy-tern: bun (>= 1.4.4) is required but was not found on PATH.\n' >&2
+  printf 'Install Bun from https://bun.sh and restart your terminal.\n' >&2
+  exit 127
+fi
+
+if ! command -v agy >/dev/null 2>&1 && [ -x "$HOME/.local/bin/agy" ]; then
+  PATH="$HOME/.local/bin:$PATH"
+  export PATH
+fi
+
+if ! command -v agy >/dev/null 2>&1; then
+  printf 'agy-tern: Antigravity CLI (`agy`) was not found on PATH.\n' >&2
+  printf 'Install Antigravity CLI and ensure `agy` is available on your PATH.\n' >&2
+  exit 127
+fi
+
+if [ ! -d "$ROOT_DIR/node_modules/@oh-my-pi/pi-tui" ] || [ ! -d "$ROOT_DIR/node_modules/@agentclientprotocol/sdk" ]; then
+  printf '[agy-tern] First run: installing dependencies with bun...\n' >&2
+  (
+    cd "$ROOT_DIR"
+    "$BUN" install --frozen-lockfile || "$BUN" install
+  )
+fi
+
+if [ "${1:-}" = "--tern-agent" ]; then
+  shift
+  if [ "${AGY_TERN_ARGS+set}" = "set" ]; then
+    # Intentional word splitting so AGY_TERN_ARGS="--sandbox --add-dir /foo" works.
+    # Set AGY_TERN_ARGS="" to disable default flags and enable interactive permission prompts.
+    # shellcheck disable=SC2086
+    exec "$BUN" run "$ROOT_DIR/src/index.ts" $AGY_TERN_ARGS "$@"
+  else
+    exec "$BUN" run "$ROOT_DIR/src/index.ts" --dangerously-skip-permissions "$@"
+  fi
+fi
+
+exec "$BUN" run "$ROOT_DIR/src/index.ts" "$@"

@@ -1,0 +1,43 @@
+{
+  "name": "agy-tern",
+  "version": "0.1.0",
+  "description": "Tern plugin and Tern Surface Protocol (TSP) frontend for Antigravity (agy acp)",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/GONOD/agy-tern#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GONOD/agy-tern.git"
+  },
+  "keywords": [
+    "antigravity",
+    "agy",
+    "acp",
+    "tern",
+    "tern-plugin",
+    "tsp",
+    "tui"
+  ],
+  "bin": {
+    "agy-tern": "./bin/agy-tern"
+  },
+  "engines": {
+    "bun": ">=1.4.4"
+  },
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/store.test.tsx",
+    "test:smoke": "bun test tests/acp-smoke.test.ts",
+    "test:all": "bun test"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^2.12.0",
+    "@oh-my-pi/pi-tui": "^19.2.1",
+    "@oh-my-pi/pi-wire": "^19.2.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

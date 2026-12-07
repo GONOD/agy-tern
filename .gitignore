@@ -1,0 +1,11 @@
+# Dependencies
+node_modules/
+
+# Build & generated files
+dist/
+tern.d.luau
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

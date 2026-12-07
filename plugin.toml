@@ -1,0 +1,6 @@
+schema = 1
+id = "agy-tern"
+name = "Antigravity (agy)"
+version = "0.1.0"
+description = "Run Antigravity (agy acp) inside Tern agent blocks via the Tern Surface Protocol."
+host = "host.luau"
